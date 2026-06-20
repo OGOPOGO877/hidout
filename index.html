@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>Tarkov Hideout Tracker - 全施設対応</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+body { font-family: sans-serif; background: #1a1a1a; color: #ddd; margin: 0; padding: 10px; }
+h1 { text-align: center; color: #ffcc00; }
+input { width: 100%; padding: 12px; margin: 10px 0; font-size: 16px; border-radius: 8px; border: none; }
+.item { background: #2a2a2a; padding: 12px; margin: 8px 0; border-radius: 8px; }
+.item-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+.item-name { font-weight: bold; flex: 1; }
+.count-controls { display: flex; align-items: center; gap: 8px; }
+.count { font-size: 1.5em; font-weight: bold; color: #ffcc00; min-width: 50px; text-align: center; }
+button { font-size: 20px; width: 44px; height: 44px; border: none; border-radius: 50%; background: #444; color: white; }
+button.minus { background: #c33; }
+.progress-container { margin-top: 8px; }
+.progress { height: 8px; background: linear-gradient(to right, #ffcc00, #ff8800); border-radius: 4px; }
+.remaining { font-size: 0.85em; color: #aaa; margin-top: 4px; }
+</style>
+</head>
+<body>
+<h1>タルコフ ハイドアウト 完全トラッカー</h1>
+<input type="text" id="search" placeholder="アイテム検索..." onkeyup="filterItems()">
+
+<div id="items"></div>
+
+<script>
+// 全施設対応データ（主要なものほぼ網羅）
+const hideoutData = [
+  {name: "Bolts (ボルト)", need: 63},
+  {name: "Pack of screws (ネジパック)", need: 42},
+  {name: "Pack of nails (釘パック)", need: 25},
+  {name: "Power cord (電源コード)", need: 48},
+  {name: "Bundle of wires (ワイヤ束)", need: 99},
+  {name: "Energy-saving lamp (省エネ電球)", need: 113},
+  {name: "Fleece fabric (フリース生地)", need: 15},
+  {name: "Duct tape (ダクトテープ)", need: 53},
+  {name: "KEKTAPE duct tape", need: 15},
+  {name: "Metal spare parts (金属部品)", need: 43},
+  {name: "CPU fan (CPUファン)", need: 55},
+  {name: "Phase control relay (位相制御リレー)", need: 35},
+  {name: "Electric motor (電動モーター)", need: 18},
+  {name: "Pressure gauge (圧力計)", need: 12},
+  {name: "Corrugated hose (蛇腹ホース)", need: 25},
+  {name: "Silicone tube (シリコンチューブ)", need: 25},
+  {name: "T-Shaped plug (T字プラグ)", need: 21},
+  {name: "VPX Flash Storage Module", need: 2},
+  {name: "Toolset (工具セット)", need: 7},
+  {name: "Electric drill (電動ドリル)", need: 12},
+  {name: "Pliers Elite (プライヤーElite)", need: 5},
+  {name: "Awl (尖り錐)", need: 2},
+  {name: "Sewing kit (裁縫キット)", need: 5},
+  {name: "Light bulb (電球)", need: 20},
+  {name: "Spark plug (スパークプラグ)", need: 20},
+  {name: "Power supply unit (PSU)", need: 25},
+  {name: "Printed circuit board (PCB)", need: 30},
+  {name: "Analog thermometer (アナログ温度計)", need: 5},
+  {name: "Pipe grip wrench (パイプレンチ)", need: 3},
+  {name: "Radiator helix (ラジエーターヘリックス)", need: 15},
+  {name: "Military corrugated tube", need: 15},
+  {name: "Military power filter", need: 15},
+  {name: "Gas mask air filter", need: 10},
+  {name: "Can of white salt (白塩)", need: 8},
+  {name: "Construction measuring tape", need: 3},
+  {name: "Horse figurine (馬フィギュア)", need: 1},
+  {name: "Cat figurine (猫フィギュア)", need: 1},
+  {name: "Tech manual (技術マニュアル)", need: 8},
+  {name: "Chainlet (チェーンネックレス)", need: 5},
+  // さらに欲しいアイテムがあればすぐ追加可能
+];
+
+let inventory = JSON.parse(localStorage.getItem('tarkovHideoutInventory')) || {};
+
+function saveInventory() {
+  localStorage.setItem('tarkovHideoutInventory', JSON.stringify(inventory));
+}
+
+function renderItems(filteredData) {
+  const container = document.getElementById('items');
+  container.innerHTML = '';
+  
+  filteredData.forEach(item => {
+    const key = item.name;
+    let count = inventory[key] || 0;
+    const remaining = Math.max(0, item.need - count);
+    const percent = item.need > 0 ? Math.min(100, Math.floor((count / item.need) * 100)) : 0;
+    
+    const div = document.createElement('div');
+    div.className = 'item';
+    div.innerHTML = `
+      <div class="item-header">
+        <div class="item-name">${item.name}</div>
+        <div class="count-controls">
+          <button class="minus" onclick="changeCount('${key}', -1)">－</button>
+          <div class="count">${count}</div>
+          <button onclick="changeCount('${key}', 1)">＋</button>
+        </div>
+      </div>
+      <div class="progress-container">
+        <div class="remaining">必要: ${item.need}　残り: ${remaining} (${percent}%)</div>
+        <div class="progress" style="width: ${percent}%"></div>
+      </div>
+    `;
+    container.appendChild(div);
+  });
+}
+
+function changeCount(key, delta) {
+  inventory[key] = (inventory[key] || 0) + delta;
+  if (inventory[key] < 0) inventory[key] = 0;
+  saveInventory();
+  filterItems();
+}
+
+function filterItems() {
+  const term = document.getElementById('search').value.toLowerCase().trim();
+  const filtered = hideoutData.filter(item => 
+    item.name.toLowerCase().includes(term)
+  );
+  renderItems(filtered);
+}
+
+// 初回表示
+renderItems(hideoutData);
+</script>
+
+<p style="text-align:center; font-size:0.85em; color:#666; margin-top:20px;">
+全施設MAX基準の必要数です<br>
+データはブラウザ保存されます • アイテム追加希望は教えてね
+</p>
+</body>
+</html>
